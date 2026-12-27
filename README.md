@@ -20,3 +20,9 @@ GitHub Actions экспортирует APK на push в main и по ручно
 
 ## Производство
 Сценарий и код — Codex. Иллюстрации созданы для проекта через OpenAI Image Generation, оригинальные звуки и эмбиент — Sound. Шрифты Noto по SIL OFL, см. fonts/LICENSE. Движок Godot — https://godotengine.org/license/
+
+### Сборка iOS через GitHub Actions
+
+В Actions откройте iOS → Run workflow и выберите образ macOS. Сборка создаёт IPA для самостоятельной подписи и контрольную сумму в артефакте iOS-unsigned. Xcode компилирует приложение для ARM64 с SDK iphoneos. На устройстве нужна действующая подпись Apple с подходящим профилем. Предварительный релиз создаётся только при выборе публикации из main. Для следующего релиза укажите новый тег и версию в workflow и пресете.
+
+[Скачать Android 1.0](https://github.com/BISKBIT/Zero-memory/releases/tag/v1.0.0)
