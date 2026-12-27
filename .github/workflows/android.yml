@@ -1,0 +1,54 @@
+name: Android
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    env:
+      GODOT: 4.7.2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Godot and templates
+        run: |
+          cd "$RUNNER_TEMP"
+          url="https://github.com/godotengine/godot-builds/releases/download/$GODOT-stable/Godot_v$GODOT-stable"
+          curl -fsSL "$url"_linux.x86_64.zip -o godot.zip
+          unzip -q godot.zip
+          mv Godot_* godot
+          chmod +x godot
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+          curl -fsSL "$url"_export_templates.tpz -o templates.zip
+          unzip -j templates.zip 'templates/android_*.apk' -d "$HOME/.local/share/godot/export_templates/$GODOT.stable"
+          mkdir -p ~/.config/godot
+          printf '[gd_resource type="EditorSettings" format=3]\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.7.tres
+          ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1 >> "$GITHUB_PATH"
+      - name: Export
+        run: |
+          godot --headless --import
+          if test -f tests/run.gd; then godot --headless -s tests/run.gd; fi
+          mkdir -p build
+          godot --headless --export-release Android "$RUNNER_TEMP/raw.apk"
+          zipalign -P 16 -f 4 "$RUNNER_TEMP/raw.apk" build/unsigned.apk
+      - name: Sign when configured
+        env:
+          KEY: ${{ secrets.ZERO_KEY_BASE64 }}
+          PASS: ${{ secrets.ZERO_PASSWORD }}
+        run: |
+          if [ -n "$KEY" ]; then
+            echo "$KEY" | base64 -d > "$RUNNER_TEMP/zero.p12"
+            apksigner sign --ks "$RUNNER_TEMP/zero.p12" --ks-pass env:PASS --ks-key-alias zero --out build/ZeroMemory.apk build/unsigned.apk
+            apksigner verify --verbose --print-certs build/ZeroMemory.apk
+            rm build/unsigned.apk
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Android
+          path: build/*.apk
