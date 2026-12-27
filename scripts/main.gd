@@ -227,6 +227,8 @@ func menu():
 func game(s):
 	var y = h-244
 	button("",0,0,w,h,next)
+	rect(0,0,w,81,Color("06090bb8"))
+	rect(x,80,span,1,Color("ffffff2b"))
 	if s.item>=0 and not s.question:
 		picture(Stage.tile(s.item),w*.5-192,72,384,384)
 		button("Осмотреть",w*.5-104,386,208,60,inspect.bind(s.item,""),23,1)
