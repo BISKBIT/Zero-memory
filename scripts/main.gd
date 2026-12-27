@@ -333,7 +333,7 @@ func overlay():
 				msgs.push_front("16:40   /   ПЕРВАЯ. ЕСЛИ ПРОСНУЛСЯ РАНЬШЕ НЕГО, УЙДИ ИЗ КВАРТИРЫ. ДАЙ ЕМУ ВЫБРАТЬ.")
 			elif msgs.size()>=3:
 				button("0   ·   Память",x,510,275,68,unlock,23,1)
-			if message: label(message,x,580,305,94,18,plain,red)
+			if message: label(message,x,575,315,38,17,plain,red)
 			if msgs.size()>0:
 				label(msgs[msgs.size()-1-page],x+363,225,span-400,h-366,28,plain,ink)
 				pager(msgs.size())
@@ -353,11 +353,11 @@ func overlay():
 func unlock():
 	var s = story.state
 	if s.sms.size()<5:
-		message = "Ячейка закрыта до пятого сигнала."
+		message = "Закрыто до пятого сигнала"
 	else:
 		s.flags.hidden = true
 		s.notes.append("Скрытая подсказка. В квартире должен был проснуться кто-то ещё. Время совпало с автопуском.")
-		message = "Ячейка открыта. Запись в дневнике."
+		message = "Подсказка в дневнике"
 		page = s.sms.size()
 		save("auto")
 	draw_screen()

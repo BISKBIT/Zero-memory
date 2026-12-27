@@ -22,9 +22,32 @@ var shade = GradientTexture2D.new()
 var mist = GradientTexture2D.new()
 var portrait = GradientTexture2D.new()
 var flake = []
+var layers = []
 
 func _ready():
 	mouse_filter = MOUSE_FILTER_IGNORE
+	var ink = Shader.new()
+	ink.code = """
+shader_type canvas_item;
+uniform sampler2D sheet : source_color, filter_linear;
+uniform vec2 cell;
+void fragment() {
+	vec2 uv = mix(vec2(.006),vec2(.994),UV);
+	vec3 col = texture(sheet,(cell+uv)*0.5).rgb;
+	float side = min(UV.x,1.0-UV.x);
+	float rim = smoothstep(0.0,0.19,side) * smoothstep(0.0,0.11,UV.y);
+	float mask = mix(smoothstep(.02,.16,col.r),1.,smoothstep(.0,.32,side)*smoothstep(.0,.35,UV.y));
+	float base = 1.-smoothstep(.61,.95,UV.y);
+	COLOR *= vec4(col,rim*mask*base);
+}"""
+	for i in 2:
+		var layer = ColorRect.new()
+		layer.mouse_filter = MOUSE_FILTER_IGNORE
+		layer.material = ShaderMaterial.new()
+		layer.material.shader = ink
+		layer.material.set_shader_parameter("sheet",people)
+		add_child(layer)
+		layers.append(layer)
 	for n in ["wind","score","wood","steps","buzz"]:
 		var a = AudioStreamPlayer.new()
 		a.stream = load("res://sound/"+n+".ogg")
@@ -73,6 +96,8 @@ func _process(d):
 	offset = offset.lerp((get_local_mouse_position()/size-Vector2(.5,.5)).limit_length(.7),minf(d*2,1))
 	tracks.wind.volume_db = move_toward(tracks.wind.volume_db,-75 if quiet else (10 if loc in [2,3,4,7] else 0),d*40)
 	tracks.score.volume_db = move_toward(tracks.score.volume_db,-75 if quiet else (-7 if loc == -1 else -14),d*40)
+	actor(layers[0],old_face,1-emotion)
+	actor(layers[1],face,emotion)
 	queue_redraw()
 
 static func tile(id,is_face=false):
@@ -93,19 +118,14 @@ func backdrop(id,alpha):
 	if id in [0,1,5,8]: light -= .16*pow(maxf(0,sin(clock*2.4)),22)*absf(sin(clock*29))
 	draw_texture_rect_region(tex,Rect2(p,dim),src,Color(light*.96,light*.98,light,alpha))
 
-func actor(id,a):
-	if id<0 or a<=0: return
-	var side = size.y*.67
-	var p = Vector2(size.x*.71-side*.5,size.y*.11+3*sin(clock*1.4))+offset*9
-	var src = tile(id,true).region
-	# Feather the graphite into the dark room without changing the lithograph.
-	for i in range(-9,10):
-		var dx = 0.0 if i==0 else .355+.016*(abs(i)-.5)
-		var width = .71 if i==0 else .016
-		var left = .5+sign(i)*dx-width/2
-		var opacity = 1.0-smoothstep(0,10,abs(i))
-		var region = Rect2(src.position+Vector2(left*619,0),Vector2(width*619,619))
-		draw_texture_rect_region(people,Rect2(p+Vector2(side*left,0),Vector2(side*width+.4,side)),region,Color(1,1,1,a*opacity))
+func actor(layer,id,a):
+	layer.visible = id>=0 and a>0
+	if not layer.visible: return
+	var side = size.y*.735
+	layer.position = Vector2(size.x*.71-side*.5,size.y*.045+3*sin(clock*1.4))+offset*9
+	layer.size = Vector2.ONE*side
+	layer.modulate.a = a
+	layer.material.set_shader_parameter("cell",Vector2(id%2,floori(id/2.0)))
 
 func _draw():
 	if blend<1: backdrop(prev,1)
@@ -123,8 +143,6 @@ func _draw():
 		draw_texture_rect(portrait,Rect2(-w*.26+sin(clock*.24)*90,0,w*.85,h),false,Color(1,1,1,.62))
 	if lamp and loc in [4,5]: draw_circle(Vector2(w*.48,h*.34),4,Color(.95,.25,.13,.65+.34*sin(clock*3)))
 	if cold and loc in [1,7]: draw_rect(Rect2(Vector2.ZERO,size),Color(.25,.39,.5,.18))
-	actor(old_face,1-emotion)
-	actor(face,emotion)
 	if loc == -1: draw_texture_rect(portrait,Rect2(0,0,w*.68,h),false)
 	draw_texture_rect(shade,Rect2(0,h,w,-h*.26),false,Color(1,1,1,.87))
 	draw_texture_rect(shade,Rect2(0,h*.48,w,h*.46),false)
