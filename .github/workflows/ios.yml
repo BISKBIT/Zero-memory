@@ -94,9 +94,9 @@ jobs:
           xcrun simctl boot "$device"
           cd "$RUNNER_TEMP/ios"
           xcodebuild -quiet -project ZeroMemory.xcodeproj -scheme ZeroMemory \
-            -configuration Release -sdk iphonesimulator -destination "id=$device" \
+            -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ARCHS=x86_64 \
             -derivedDataPath "$RUNNER_TEMP/Sim" DEVELOPMENT_TEAM="" \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ONLY_ACTIVE_ARCH=YES build
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ONLY_ACTIVE_ARCH=NO build
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" "$RUNNER_TEMP/Sim/Build/Products/Release-iphonesimulator/ZeroMemory.app"
           xcrun simctl launch "$device" org.zeromemory.north
