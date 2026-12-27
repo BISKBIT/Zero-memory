@@ -83,6 +83,8 @@ jobs:
             SHA256SUMS.txt
           if-no-files-found: error
       - name: Smoke test in an iPhone simulator
+        # Godot 4.7.2 ships an x86_64-only simulator archive. Device builds are arm64.
+        if: runner.arch == 'X64'
         id: simulator
         continue-on-error: true
         timeout-minutes: 7
