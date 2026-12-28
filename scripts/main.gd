@@ -33,7 +33,13 @@ var message = ""
 var timer = 0.0
 var last_input = -1.0
 
+var last_area = Rect2i()
+var check_in = 0.0
+
 func _ready():
+	if OS.get_name() in ["iOS","Android"]:
+		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_SENSOR_LANDSCAPE)
+		last_area = DisplayServer.get_display_safe_area()
 	add_child(world)
 	world.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	profile.merge(db.read("profile"),true)
@@ -53,6 +59,13 @@ func _notification(what):
 
 func _process(d):
 	timer += d
+	check_in -= d
+	if check_in <= 0 and OS.get_name() in ["iOS","Android"]:
+		check_in = .3
+		var r = DisplayServer.get_display_safe_area()
+		if r != last_area:
+			last_area = r
+			draw_screen()
 	if is_instance_valid(body):
 		elapsed += d
 		body.visible_characters = -1 if profile.speed >= 85 else int(elapsed*profile.speed)
@@ -188,8 +201,21 @@ func draw_screen():
 	panel = Control.new()
 	add_child(panel)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	w = size.x
-	h = size.y
+	# Keep touch hit testing and rendering in the same transformed Control.
+	var available = Rect2(Vector2.ZERO,size)
+	var screen = Vector2(DisplayServer.window_get_size())
+	if last_area.has_area() and screen.x>screen.y and last_area.size.x>last_area.size.y:
+		var ratio = size / screen
+		var safe = available.intersection(Rect2(Vector2(last_area.position)*ratio,Vector2(last_area.size)*ratio))
+		if safe.size.x>size.x*.7 and safe.size.y>size.y*.7: available = safe
+	var factor = minf(1.0, minf(available.size.x/1280.0,available.size.y/720.0))
+	if factor <= 0: return
+	panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	panel.position = available.position
+	panel.size = available.size/factor
+	panel.scale = Vector2.ONE*factor
+	w = panel.size.x
+	h = panel.size.y
 	span = min(w-140,1360)
 	x = (w-span)/2
 	if mode=="home":

@@ -18,7 +18,7 @@ permissions:
 jobs:
   build:
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 30
+    timeout-minutes: 40
     env:
       GODOT: 4.7.2
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
@@ -64,6 +64,7 @@ jobs:
           ditto "$RUNNER_TEMP/Derived/Build/Products/Release-iphoneos/ZeroMemory.app" Payload/ZeroMemory.app
           app=Payload/ZeroMemory.app
           plutil -lint "$app/Info.plist"
+          python3 "$GITHUB_WORKSPACE/tests/plist_check.py" "$app/Info.plist"
           test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = org.zeromemory.north
           exe=$(plutil -extract CFBundleExecutable raw "$app/Info.plist")
           test -x "$app/$exe"
@@ -82,31 +83,35 @@ jobs:
             ZeroMemory-iOS-unsigned.ipa
             SHA256SUMS.txt
           if-no-files-found: error
-      - name: Smoke test in an iPhone simulator
-        # Godot 4.7.2 ships an x86_64-only simulator archive. Device builds are arm64.
+      - name: Rotate and tap on iPhone
         if: runner.arch == 'X64'
         id: simulator
-        continue-on-error: true
-        timeout-minutes: 7
+        timeout-minutes: 22
         run: |
           set -euo pipefail
           device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for ds in json.load(sys.stdin)["devices"].values() for d in ds if d["name"].startswith("iPhone")))')
           xcrun simctl boot "$device"
           cd "$RUNNER_TEMP/ios"
-          xcodebuild -quiet -project ZeroMemory.xcodeproj -scheme ZeroMemory \
-            -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ARCHS=x86_64 \
-            -derivedDataPath "$RUNNER_TEMP/Sim" DEVELOPMENT_TEAM="" \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ONLY_ACTIVE_ARCH=NO build
+          cp "$GITHUB_WORKSPACE/tests/Rotation.swift" .
+          gem list -i xcodeproj || gem install --user-install xcodeproj --no-document
+          ruby "$GITHUB_WORKSPACE/tests/rotation.rb"
           xcrun simctl bootstatus "$device" -b
-          xcrun simctl install "$device" "$RUNNER_TEMP/Sim/Build/Products/Release-iphonesimulator/ZeroMemory.app"
-          xcrun simctl launch "$device" org.zeromemory.north
-          sleep 12
-          xcrun simctl io "$device" screenshot "$GITHUB_WORKSPACE/iPhone.png"
+          xcodebuild -quiet -project ZeroMemory.xcodeproj -scheme Orientation \
+            -configuration Release -sdk iphonesimulator -destination "platform=iOS Simulator,id=$device" \
+            -derivedDataPath "$RUNNER_TEMP/Sim" DEVELOPMENT_TEAM="" \
+            ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO -parallel-testing-enabled NO \
+            -resultBundlePath "$RUNNER_TEMP/rotation.xcresult" test
+      - name: Collect rotation evidence
+        if: always() && runner.arch == 'X64'
+        run: |
+          mkdir -p shots
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/rotation.xcresult" --output-path shots || true
+          xcrun simctl io booted screenshot shots/screen.png || true
       - uses: actions/upload-artifact@v6
-        if: steps.simulator.outcome == 'success'
+        if: always() && runner.arch == 'X64'
         with:
           name: Simulator
-          path: iPhone.png
+          path: shots
   release:
     if: inputs.publish && github.ref == 'refs/heads/main'
     needs: build
@@ -126,10 +131,10 @@ jobs:
           cat > notes.md <<'NOTES'
           **IPA без подписи Apple. Перед установкой нужна подпись для вашего устройства.**
 
-          Глава I «Контрольная запись» на русском языке. Сборка для iPhone и iPad на ARM64 создана через Xcode в GitHub Actions. Это файл для самостоятельной подписи. Напрямую установить его на обычный iPhone нельзя.
+          Главы I и II на русском языке. Сборка для iPhone и iPad на ARM64 создана через Xcode в GitHub Actions. Это файл для самостоятельной подписи. Напрямую установить его на обычный iPhone нельзя.
 
           Проверены структура IPA, исполняемый файл iOS, архитектура ARM64, наличие ресурсов игры и контрольная сумма. Запуск на физическом iPhone не проверялся.
           NOTES
-          gh release create v1.0.0-ios-preview.1 ZeroMemory-iOS-unsigned.ipa SHA256SUMS.txt \
+          gh release create v1.1.0-ios-preview.1 ZeroMemory-iOS-unsigned.ipa SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
-            --title 'НУЛЕВАЯ ПАМЯТЬ 1.0 — iOS · IPA без подписи' --notes-file notes.md
+            --title 'НУЛЕВАЯ ПАМЯТЬ 1.1 — iOS · IPA без подписи' --notes-file notes.md
