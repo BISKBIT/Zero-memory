@@ -1,0 +1,29 @@
+name: Publish Android and iOS 1.1
+on:
+  push:
+    branches: [publish-11-cac5208]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verify files
+        run: |
+          set -euo pipefail
+          cat apk.part.* > ZeroMemory-1.1.apk
+          sha256sum --check SHA256-Android.txt SHA256-iOS.txt
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs ZeroMemory-1.1.apk | grep -F 'certificate SHA-256 digest: f90f2071e73d2a6354ac92ecf8d9f1fe6ae642c579fe8711b4ffc663f26f8d1f'
+          unzip -tq ZeroMemory-1.1-unsigned.ipa
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: cac5208ec3fa3fb85ba8e06da15dd56897510516
+        run: |
+          set -eu
+          gh release create v1.1.0-ios-preview.1 ZeroMemory-1.1-unsigned.ipa SHA256-iOS.txt --prerelease --latest=false -F iOS.md -t 'НУЛЕВАЯ ПАМЯТЬ 1.1 — iOS · IPA без подписи' --target "$TARGET"
+          gh release create v1.1.0 ZeroMemory-1.1.apk SHA256-Android.txt --latest -F Android.md -t 'НУЛЕВАЯ ПАМЯТЬ 1.1 — Android · Знакомые незнакомцы' --target "$TARGET"
