@@ -35,6 +35,7 @@ jobs:
         run: |
           godot --headless --import
           if test -f tests/run.gd; then godot --headless -s tests/run.gd; fi
+          godot --headless -s tests/chapter2.gd
           mkdir -p build
           godot --headless --export-release Android "$RUNNER_TEMP/raw.apk"
           zipalign -P 16 -f 4 "$RUNNER_TEMP/raw.apk" build/unsigned.apk

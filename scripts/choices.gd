@@ -7,6 +7,8 @@ static func test(s, key):
 		"clear": return s.truth >= 3
 		"ally": return s.vera >= 2
 		"friend": return s.lev >= 2
+		"witness": return s.flags.has("dial") and s.flags.has("sequence") and (s.flags.has("honest") or s.flags.has("hidden"))
+		"confide": return s.flags.has("safe") and (s.vera>=2 or s.flags.has("ticket"))
 		"proof": return s.truth >= 3 and s.flags.has("cut") and (s.vera >= 2 or s.lev >= 2)
 	return key in s.flags
 

@@ -22,7 +22,7 @@ final class Rotation: XCTestCase {
         capture("01-start")
         phone.orientation = .landscapeLeft
         capture("02-left")
-        game.coordinate(withNormalizedOffset: CGVector(dx: 0.21, dy: 0.49)).tap()
+        game.coordinate(withNormalizedOffset: CGVector(dx: 0.21, dy: 0.47)).tap()
         capture("03-play")
         phone.orientation = .landscapeRight
         capture("04-right")

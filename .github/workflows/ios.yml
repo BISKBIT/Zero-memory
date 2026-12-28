@@ -46,6 +46,7 @@ jobs:
           set -euo pipefail
           Godot --headless --import
           Godot --headless -s tests/run.gd
+          Godot --headless -s tests/chapter2.gd
           # Godot requires a nonempty team value even for a project-only export.
           # Xcode clears this temporary value and builds without signing.
           printf '\napplication/app_store_team_id="UNSIGNED"\napplication/export_project_only=true\n' >> export_presets.cfg

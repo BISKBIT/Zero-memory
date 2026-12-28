@@ -8,12 +8,16 @@ const bold = preload("res://fonts/NotoSans-Bold.ttf")
 const paper = Color("efece3")
 const dim = Color("b4b6b5")
 const red = Color("e7826b")
-const objects = ["Снимок","Телефон","Ключ","Плёнка"]
-const details = ["На обороте карандашом выведено\n\n«Не верь человеку за дверью».\n\nУ обоих мужчин на левом рукаве одинаковая белая нитка.","Гнездо пустое. В углу экрана вместо уровня сигнала крошечный циферблат. Винтики на крышке залиты лаком.","На бирке шестёрка. Если перевернуть, будет девятка. На бородке ключа застряла зелёная краска.","У склейки края срезаны под углом. На обороте ленты две метки восковым карандашом. Между ними — тишина."]
+const objects = ["Снимок","Телефон","Ключ","Плёнка","Браслет","Кассета","Жетон","Аппарат"]
+const details = ["На обороте карандашом выведено\n\n«Не верь человеку за дверью».\n\nУ обоих мужчин на левом рукаве одинаковая белая нитка.","Гнездо пустое. В углу экрана вместо уровня сигнала крошечный циферблат. Винтики на крышке залиты лаком.","На бирке шестёрка. Если перевернуть, будет девятка. На бородке ключа застряла зелёная краска.","У склейки края срезаны под углом. На обороте ленты две метки восковым карандашом. Между ними — тишина.",
+	"Бумага склеена из двух слоёв. Четыре отверстия идут в ряд. Ещё два попали под застёжку. Поднесёшь к свету — видны все шесть.",
+	"Вместо надписи на корешке наклеена полоска пластыря. Вдавленные буквы проступают сбоку. «Руки. Лица. Голос».",
+	"Две цифры на латунном кружке — 2 и 4. На ребре выцарапано «Впиши между ними то, что у тебя на руке».",
+	"Провод обвивает полосатую ракушку в два оборота. На внутренней стороне вкладыша — синие точки. Даша говорит, что так помечают левый."]
 var world = Stage.new()
 var story = Story.new()
 var db = Save.new()
-var profile = {"volume":80,"speed":34,"ends":[],"gallery":[]}
+var profile = {"volume":80,"speed":34,"ends":[],"ends2":[],"gallery":[]}
 var panel
 var w
 var h
@@ -43,6 +47,12 @@ func _ready():
 	add_child(world)
 	world.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	profile.merge(db.read("profile"),true)
+	profile.gallery = profile.gallery.map(func(id): return int(id))
+	db.migrate()
+	for slot in ["save0","save1","save2","auto"]:
+		var old = db.read(slot)
+		if old.get("ending","") in Story.ROUTES:
+			remember(old)
 	volume(profile.volume)
 	resized.connect(draw_screen)
 	draw_screen()
@@ -59,6 +69,7 @@ func _notification(what):
 
 func _process(d):
 	timer += d
+	if is_instance_valid(panel): panel.visible = not world.playing()
 	check_in -= d
 	if check_in <= 0 and OS.get_name() in ["iOS","Android"]:
 		check_in = .3
@@ -138,7 +149,11 @@ func open(t):
 func close():
 	if popup=="Улика":
 		open(parent_view)
-	elif popup=="Кадр": open("Галерея")
+	elif popup=="Кадр":
+		popup = "Галерея"
+		page = int(index/9)
+		draw_screen()
+	elif popup=="Память о главе I": open("Выбор главы")
 	elif popup=="Настройки" and mode=="play": open("Пауза")
 	else: open("")
 
@@ -155,28 +170,47 @@ func start():
 
 func save(slot):
 	story.state.date = Time.get_datetime_string_from_system(false,true).substr(0,16)
-	return db.write(slot,story.state)
+	return db.write(slot,story.snapshot())
 
 func resume(slot):
 	var data = db.read(slot)
-	if data.has("pc"):
-		story.restore(data)
+	if (data.has("at") or data.has("pc")) and story.restore(data):
 		mode = "play"
 		open("")
 		record()
+
+func remember(data):
+	if not data.ending in profile.ends:
+		profile.ends.append(data.ending)
+		db.write("profile",profile)
+	var slot = "route"+str(Story.ROUTES.find(data.ending))
+	if not db.read(slot) or data == story.state:
+		db.write(slot,story.snapshot() if data == story.state else data)
+
+func second(origin):
+	var first = db.read("route"+str(Story.ROUTES.find(origin)))
+	if mode=="play" and story.state.ending==origin:
+		first = story.snapshot()
+	if first.is_empty(): first = {"ending":origin}
+	if story.follow(first,not profile.ends2.is_empty()):
+		mode = "play"
+		record()
+		open("")
 
 func record():
 	elapsed = 0
 	if not save("auto"): push_warning("Ошибка автосохранения")
 	var s = story.state
-	if s.ending and s.ending not in profile.ends: profile.ends.append(s.ending)
+	if s.ending:
+		if s.chapter==1: remember(s)
+		elif s.ending not in profile.ends2: profile.ends2.append(s.ending)
 	if s.scene not in profile.gallery:
 		profile.gallery.append(s.scene)
 		db.write("profile",profile)
 	if s.ending: db.write("profile",profile)
 
 func next():
-	if timer-last_input<.14 or story.state.question or story.state.ending: return
+	if world.playing() or timer-last_input<.14 or story.state.question or story.state.ending: return
 	last_input = timer
 	if is_instance_valid(body) and not cursor.visible:
 		elapsed = 999
@@ -225,7 +259,8 @@ func draw_screen():
 		var s = story.state
 		world.lamp = "wire" in s.flags
 		world.cold = "river" in s.flags
-		world.show_scene(s.scene,s.face,s.mute,story.cue)
+		world.show_scene(s.scene,s.face,s.mute,story.cue,s.chapter)
+		panel.visible = not world.playing()
 		story.cue = ""
 		game(s)
 	if popup:
@@ -238,17 +273,17 @@ func menu():
 	rect(x,y+18,36,3,red)
 	label("З И М А     /     2 0 0 7",x+55,y,450,38,19,bold,dim)
 	label("НУЛЕВАЯ\nПАМЯТЬ",x-3,y+50,690,206,80,serif)
-	var buttons = ["Новая игра","Продолжить","Настройки","Галерея","Титры"]
-	for i in 5:
-		var cb = [start,resume.bind("auto"),open.bind("Настройки"),open.bind("Галерея"),open.bind("Титры")][i]
-		var n = button(buttons[i],x,y+282+63*i,378,56,cb,29,2)
-		if i==1 and not db.read("auto").has("pc"):
+	var buttons = ["Новая игра","Продолжить","Выбор главы","Настройки","Галерея","Титры"]
+	for i in 6:
+		var cb = [start,resume.bind("auto"),open.bind("Выбор главы"),open.bind("Настройки"),open.bind("Галерея"),open.bind("Титры")][i]
+		var n = button(buttons[i],x,y+276+59*i,397,54,cb,28,2)
+		if i==1 and not db.read("auto").has("at"):
 			n.disabled = true
 			n.modulate.a = .46
 		if not popup:
 			n.modulate.a *= .01
 			create_tween().tween_property(n,"modulate:a",.46 if n.disabled else 1.0,.38).set_delay(.07*i)
-	label("ГЛАВА  I     /     КОНТРОЛЬНАЯ ЗАПИСЬ",w-x-540,h-78,540,48,18,bold,dim,2)
+	label("ГЛАВЫ   I  —  II       /       ВЕРСИЯ  1.1",w-x-540,h-78,540,48,18,bold,dim,2)
 
 func game(s):
 	var y = h-244
@@ -265,14 +300,20 @@ func game(s):
 		var name = ["Дневник","Телефон","История","Меню"][i]
 		button(name,w-x-576+144*i,10,144,62,open.bind(name if i<3 else "Пауза"),22)
 	if s.ending:
+		button("",0,0,w,h,func(): pass)
 		rect(0,0,w,h,Color("07090cc9"))
-		label("К О Н Е Ц    Г Л А В Ы    I",x,h*.5-180,span,56,24,bold,red,1)
+		label("К О Н Е Ц    Г Л А В Ы    "+("I" if s.chapter==1 else "II"),x,h*.5-180,span,56,24,bold,red,1)
 		label(s.ending,x,h*.5-116,span,125,58,serif,paper,1)
-		label("Исходы   %d  /  4"%profile.ends.size(),x,h*.5+22,span,48,23,plain,dim,1)
-		button("В главное меню",w*.5-166,h*.5+112,332,70,home,26,1)
+		label("Исходы   %d  /  4"%(profile.ends.size() if s.chapter==1 else profile.ends2.size()),x,h*.5+22,span,48,23,plain,dim,1)
+		if s.chapter==1:
+			button("Начать главу II    ›",w*.5-202,h*.5+95,404,72,second.bind(s.ending),26,1)
+		button("В главное меню",w*.5-166,h*.5+192,332,66,home,24,1)
 		return
 	if s.question:
 		rect(0,80,w,h-80,Color("07090cc9"))
+		if story.options[0][2]=="opened":
+			combination(s)
+			return
 		var top = (h-story.options.size()*84)*.5+70
 		label(s.line,x,top-135,span,110,29,serif,paper,1)
 		for j in story.options.size():
@@ -309,13 +350,34 @@ func overlay():
 	button("Назад    ×",w-x-184,34,184,70,close,26,1)
 	rect(x,125,span,1,Color("ffffff48"))
 	match popup:
+		"Выбор главы":
+			var names = ["I      Контрольная запись","II     Знакомые незнакомцы","III    •   •   •","IV    •   •   •","V     •   •   •"]
+			for i in 5:
+				var active = i==0 or (i==1 and not profile.ends.is_empty())
+				var y = h*.5-196+95*i
+				var row = button("   "+names[i],x+50,y,span-100,76,start if i==0 else open.bind("Память о главе I"),28,2)
+				row.disabled = not active
+				if not active: row.modulate.a = .5
+				var tag = "Закрыто" if i>1 else ("Пройдите главу I" if not active else "Открыть    ›")
+				label(tag,w-x-405,y,315,76,21,bold,red if active else dim,2)
+		"Память о главе I":
+			label("С какого исхода продолжить?",x,140,span,64,28,serif)
+			for i in 4:
+				var route = Story.ROUTES[i]
+				var known = route in profile.ends
+				var y = 225+100*i
+				var row = button("  "+(route if known else "•   •   •"),x,y,span,82,second.bind(route),27,2)
+				row.disabled = not known
+				var tag = "Закрыто"
+				if known: tag = "С решениями" if db.read("route"+str(i)) else "Только исход"
+				label(tag,w-x-395,y,350,82,22,plain,red if known else dim,2)
 		"Настройки":
 			slide("Громкость",profile.volume,h*.5-115,volume)
 			slide("Скорость текста",profile.speed,h*.5+20,func(v): profile.speed = v)
 			label("Крайнее правое положение показывает реплику целиком.",x+100,h*.5+124,span-200,80,22,plain,dim)
 			if mode=="home": button("Загрузить сохранение",x+100,h-110,385,68,open.bind("Загрузить"),24,1)
 		"Титры":
-			label("НУЛЕВАЯ ПАМЯТЬ\n\nГлава I   ·   Контрольная запись\n\nСценарий, постановка и код   /   Codex\nИллюстрации   /   OpenAI Image Generation\nЗвук и музыка   /   Sound\nДвижок   /   Godot 4    •    Шрифты   /   Noto, SIL OFL",x,145,span,h-200,26,serif,paper,1)
+			label("НУЛЕВАЯ ПАМЯТЬ\n\nI   ·   Контрольная запись     /     II   ·   Знакомые незнакомцы\n\nСценарий, постановка и код   /   Codex\nИллюстрации   /   OpenAI Image Generation\nЗвук и музыка   /   Sound\nДвижок   /   Godot 4    •    Шрифты   /   Noto, SIL OFL",x,145,span,h-200,26,serif,paper,1)
 		"Пауза":
 			for i in 5:
 				var t = ["Вернуться","Сохранить","Загрузить","Настройки","Главное меню"][i]
@@ -331,14 +393,15 @@ func overlay():
 			label(message,x,517,span,76,25,plain,red,1)
 		"Галерея":
 			var tw = (span-32)/3
-			var th = (h-200)/3
-			for i in 9:
+			var th = (h-260)/3
+			for i in range(9*page,min(9*page+9,Stage.titles.size())):
 				var a = x+(i%3)*(tw+16)
-				var b = 148+floori(i/3.0)*(th+12)
+				var b = 148+floori((i%9)/3.0)*(th+12)
 				if i in profile.gallery:
 					picture(landscape(i),a,b,tw,th)
 					button("",a,b,tw,th,view.bind(i))
 				else: label("—",a,b,tw,th,32,plain,dim,1)
+			pager(2,"I","II")
 		"Кадр":
 			picture(landscape(index),x,140,span,h-216)
 			label(Stage.titles[index],x,h-73,span,55,24,serif,paper,1)
@@ -351,8 +414,9 @@ func overlay():
 			label(details[index],x+532,236,span-538,300,26,serif)
 			if index==0: button("Перевернуть",x+532,555,280,65,func(): flip = not flip; draw_screen(),23,1)
 		"Телефон":
-			for i in s.objects:
-				button(objects[int(i)],x,163+84*i,275,68,inspect.bind(i,"Телефон"),24,1)
+			for j in s.objects.size():
+				var i = s.objects[j]
+				button(objects[int(i)],x+(j%2)*159,163+84*floori(j/2.0),151,68,inspect.bind(i,"Телефон"),20,1)
 			rect(x+326,155,span-326,h-274,Color("b1b8a4"))
 			var ink = Color("18201d")
 			label("НЕТ SIM     /     ВХОДЯЩИЕ",x+363,172,span-396,48,23,bold,ink)
@@ -396,11 +460,11 @@ func slot_click(slot):
 		message = "Записано" if save(slot) else "Не удалось записать"
 		draw_screen()
 
-func pager(count):
+func pager(count,newer="Новее",older="Раньше"):
 	if count<2: return
-	if page>0: button("‹    Новее",x,h-100,215,68,turn.bind(-1),23,1)
+	if page>0: button("‹    "+newer,x,h-100,215,68,turn.bind(-1),23,1)
 	label("%d   /   %d"%[page+1,count],x,h-100,span,68,22,plain,dim,1)
-	if page<count-1: button("Раньше    ›",w-x-215,h-100,215,68,turn.bind(1),23,1)
+	if page<count-1: button(older+"    ›",w-x-215,h-100,215,68,turn.bind(1),23,1)
 
 func turn(d):
 	page += d
@@ -411,7 +475,37 @@ func view(i):
 	open("Кадр")
 
 func landscape(i):
-	var n = AtlasTexture.new()
-	n.atlas = Stage.places if i<6 else Stage.extra
-	n.region = Rect2(i%2*627+4,floori(i/2.0)*418+5,619,408) if i<6 else Rect2(4,[4,518,1028][i-6],1016,498)
-	return n
+	return Stage.location(i)
+
+func combination(s):
+	var y = h*.5
+	var code = s.get("digits",[0,0,0])
+	label("КАМЕРА   /   24",x,y-230,span,52,21,bold,red,1)
+	label(s.line,x,y-176,span,60,27,serif,paper,1)
+	for i in 3:
+		var a = w*.5-232+160*i
+		button(str(int(code[i])),a,y-98,144,122,dial.bind(i),52,1)
+	label("Коснитесь цифры, чтобы изменить её",x,y+31,span,46,19,plain,dim,1)
+	button("Проверить",w*.5-181,y+88,362,65,check_lock,24,1)
+	if s.get("misses",0)>0:
+		label("На браслете шесть отверстий. Прочитайте надпись на жетоне.",x,y+156,span,55,22,plain,red,1)
+	if s.get("misses",0)>=2:
+		button("Попросить запасной ключ",w*.5-243,y+219,486,62,select.bind(1),22,1)
+
+func dial(i):
+	var s = story.state
+	if not s.has("digits"): s.digits = [0,0,0]
+	s.digits[i] = (int(s.digits[i])+1)%10
+	world.click()
+	save("auto")
+	draw_screen()
+
+func check_lock():
+	var s = story.state
+	var code = s.get("digits",[0,0,0])
+	if int(code[0])==2 and int(code[1])==6 and int(code[2])==4:
+		select(0)
+	else:
+		s.misses = s.get("misses",0)+1
+		save("auto")
+		draw_screen()
