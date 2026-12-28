@@ -138,7 +138,7 @@ jobs:
           sleep 20
           cp "$dir/Documents/orientation.txt" "$ZERO_DIR/"
           cat "$ZERO_DIR/orientation.txt"
-          awk 'NR==1 { a=$2 } NR==2 { b=$2 } NR==3 { c=$2 } NR==4 { d=$2 } $3<=$4 { exit 1 } END { exit !(NR==4 && a>=3 && b==3 && c==4 && d==3) }' "$ZERO_DIR/orientation.txt"
+          python3 "$GITHUB_WORKSPACE/tests/check_rotation.py" "$ZERO_DIR/orientation.txt"
       - name: Collect rotation evidence
         if: always() && (runner.arch == 'X64' || inputs.simulator)
         run: |
