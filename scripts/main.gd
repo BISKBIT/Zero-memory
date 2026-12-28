@@ -298,7 +298,12 @@ func game(s):
 	label(Stage.titles[int(s.scene)]+"    /    "+s.time,x,12,415,56,22,bold)
 	for i in 4:
 		var name = ["Дневник","Телефон","История","Меню"][i]
-		button(name,w-x-576+144*i,10,144,62,open.bind(name if i<3 else "Пауза"),22)
+		# Use the full safe header row. A rotation can cancel a pending release.
+		# Godot sends an emulated mouse press followed by the same screen touch.
+		# Finish dispatch before a new layer can receive the second event.
+		var target = name if i<3 else "Пауза"
+		var nav = button(name,w-x-576+144*i,0,144,81,func(): open.call_deferred(target),22)
+		nav.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 	if s.ending:
 		button("",0,0,w,h,func(): pass)
 		rect(0,0,w,h,Color("07090cc9"))

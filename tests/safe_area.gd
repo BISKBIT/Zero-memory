@@ -11,7 +11,7 @@ func require(ok, label):
 	print(label, " ", "OK" if ok else "FAILED")
 	if not ok: failures += 1
 
-func tap(x, y):
+func tap(x, y, expected_on_press = ""):
 	for down in [true, false]:
 		var touch = InputEventScreenTouch.new()
 		touch.index = 0
@@ -19,6 +19,9 @@ func tap(x, y):
 		touch.position = Vector2(root.size) * Vector2(x, y)
 		Input.parse_input_event(touch)
 		await process_frame
+		if down and expected_on_press:
+			await process_frame
+			require(game.popup==expected_on_press,"header press before release")
 	await create_timer(.35).timeout
 
 func run():
@@ -36,11 +39,11 @@ func run():
 	require(game.mode=="play","new game")
 	game.draw_screen()
 	await process_frame
-	await tap(.67,.063)
+	await tap(.67,.063,"Телефон")
 	require(game.popup=="Телефон","phone")
 	await tap(.855,.094)
 	require(game.popup=="","back")
-	await tap(.866,.063)
+	await tap(.866,.063,"Пауза")
 	require(game.popup=="Пауза","pause")
 	game.queue_free()
 	await create_timer(.8).timeout
