@@ -171,12 +171,12 @@ jobs:
           cat > notes.md <<'NOTES'
           **IPA без подписи Apple. Перед установкой нужна подпись для вашего устройства.**
 
-          Сборка 4. Новая многослойная иконка Liquid Glass для iOS 26.
+          Сборка 5. Красная точка теперь находится поверх кольца. Новая многослойная иконка Liquid Glass для iOS 26.
 
           Главы I и II на русском языке. Сборка для iPhone и iPad на ARM64 создана через Xcode в GitHub Actions. Это файл для самостоятельной подписи. Напрямую установить его на обычный iPhone нельзя.
 
           Проверены структура IPA, исполняемый файл iOS, архитектура ARM64, наличие ресурсов игры и контрольная сумма. Запуск на физическом iPhone не проверялся.
           NOTES
-          gh release create v1.1.0-ios-preview.2 ZeroMemory-iOS-unsigned.ipa SHA256SUMS.txt \
+          gh release create v1.1.0-ios-preview.3 ZeroMemory-iOS-unsigned.ipa SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
             --title 'НУЛЕВАЯ ПАМЯТЬ 1.1 — iOS · Liquid Glass · IPA без подписи' --notes-file notes.md

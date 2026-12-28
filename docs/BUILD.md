@@ -20,6 +20,6 @@ GitHub Actions экспортирует APK на push в main и по ручно
 
 ### Иконка iOS
 
-В сборке 4 для iOS добавлен проект [Memory.icon](../ios/Memory.icon/icon.json) для Apple Icon Composer. Три слоя образуют знак игры. Системное оформление Liquid Glass доступно с iOS 26. Xcode генерирует и растровые варианты для более ранних систем.
+Начиная со сборки 4 для iOS используется проект [Memory.icon](../ios/Memory.icon/icon.json) для Apple Icon Composer. Три слоя образуют знак игры. Системное оформление Liquid Glass доступно с iOS 26. Xcode генерирует и растровые варианты для более ранних систем.
 
 После экспорта Godot в Xcode запустите в каталоге с ZeroMemory.xcodeproj команду `ruby /путь/к/проекту/ios/install.rb`. Нужны Xcode 26 и Ruby с пакетом xcodeproj. В GitHub Actions этот шаг выполняется автоматически. Android использует исходный art/icon.svg.
