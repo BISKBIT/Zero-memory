@@ -10,19 +10,29 @@
 
 ## Скачать игру
 
+<img src="docs/Memory.png" align="left" width="72" alt="Значок Нулевой памяти для iPhone" />
+
+**[iOS · Сборка 5](https://github.com/BISKBIT/Zero-memory/releases/tag/v1.1.0-ios-preview.3)**
+
+На iOS 26 значок использует Liquid Glass. Слева показан статический вариант из IPA для предыдущих версий iOS.
+
+<br clear="left" />
+
 | Платформа | Файл | Установка |
 | --- | --- | --- |
 | Android | [Подписанный APK 1.1](https://github.com/BISKBIT/Zero-memory/releases/download/v1.1.0/ZeroMemory-1.1.apk) | Обновляйте поверх 1.0 без удаления игры. |
-| iPhone и iPad | [Технический IPA 1.1](https://github.com/BISKBIT/Zero-memory/releases/download/v1.1.0-ios-preview.1/ZeroMemory-1.1-unsigned.ipa) | iOS 15 и новее, ARM64. Перед установкой нужна подпись Apple с подходящим профилем. |
+| iPhone и iPad | [Технический IPA 1.1 · сборка 5](https://github.com/BISKBIT/Zero-memory/releases/download/v1.1.0-ios-preview.3/ZeroMemory-iOS-unsigned.ipa) | iOS 15 и новее, ARM64. Перед установкой нужна подпись Apple с подходящим профилем. |
 
 [Все релизы и контрольные суммы SHA-256](https://github.com/BISKBIT/Zero-memory/releases)
 
 ## Две главы
 
-**I · Контрольная запись**  
+**I · Контрольная запись**
+
 Исследуйте квартиру, сверяйте рассказы незнакомцев и собирайте улики. Любой из четырёх финалов открывает вторую главу.
 
-**II · Знакомые незнакомцы**  
+**II · Знакомые незнакомцы**
+
 Продолжите расследование с учётом прежних решений. Шесть новых мест, две загадки и четыре возможных исхода. Ориентировочное время прохождения составляет 30–40 минут.
 
 | Приёмный покой | Зал ожидания |
