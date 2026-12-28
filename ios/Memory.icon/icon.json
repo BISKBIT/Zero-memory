@@ -1,19 +1,19 @@
 {
-  "fill": {"linear-gradient": ["srgb:0.21569,0.29412,0.35294,1.00000", "srgb:0.01961,0.03137,0.05490,1.00000"]},
+  "fill": {"automatic-gradient": "srgb:0.10588,0.16078,0.21569,1.00000"},
   "groups": [
     {
-      "layers": [{"image-name": "Zero.svg", "name": "Zero"}],
+      "layers": [{"glass": true, "image-name": "Zero.svg", "name": "Zero"}],
       "shadow": {"kind": "neutral", "opacity": 0.55},
       "translucency": {"enabled": true, "value": 0.36}
     },
     {
-      "layers": [{"image-name": "Cut.svg", "name": "Cut"}],
+      "layers": [{"glass": true, "image-name": "Cut.svg", "name": "Cut"}],
       "shadow": {"kind": "neutral", "opacity": 0.45},
       "translucency": {"enabled": true, "value": 0.2}
     },
     {
-      "layers": [{"image-name": "Signal.svg", "name": "Signal"}],
-      "shadow": {"kind": "chromatic", "opacity": 0.55},
+      "layers": [{"glass": true, "image-name": "Signal.svg", "name": "Signal"}],
+      "shadow": {"kind": "neutral", "opacity": 0.55},
       "translucency": {"enabled": true, "value": 0.15}
     }
   ],
