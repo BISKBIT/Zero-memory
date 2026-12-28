@@ -18,7 +18,7 @@ permissions:
 jobs:
   build:
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 40
+    timeout-minutes: 55
     env:
       GODOT: 4.7.2
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
@@ -96,21 +96,48 @@ jobs:
           cp "$GITHUB_WORKSPACE/tests/Rotation.swift" .
           gem list -i xcodeproj || gem install --user-install xcodeproj --no-document
           ruby "$GITHUB_WORKSPACE/tests/rotation.rb"
-          xcrun simctl bootstatus "$device" -b
-          xcrun simctl list devices booted
-          xcodebuild -project ZeroMemory.xcodeproj -scheme Orientation -showdestinations
+          echo "DEVICE=$device" >> "$GITHUB_ENV"
           xcodebuild -quiet -project ZeroMemory.xcodeproj -scheme Orientation \
             -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$RUNNER_TEMP/Sim" DEVELOPMENT_TEAM="" \
             ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO build-for-testing
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl list devices booted
           file=$(find "$RUNNER_TEMP/Sim/Build/Products" -name '*.xctestrun' | head -1)
           xcodebuild test-without-building -xctestrun "$file" -destination "id=$device" \
             -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/rotation.xcresult"
+      - name: Test UIKit scene geometry if XCTest is unavailable
+        if: failure() && steps.simulator.outcome == 'failure' && env.DEVICE != ''
+        timeout-minutes: 16
+        run: |
+          set -euo pipefail
+          device="$DEVICE"
+          cd "$RUNNER_TEMP/ios"
+          cp "$GITHUB_WORKSPACE/tests/WindowProbe.m" .
+          ruby -rxcodeproj -e 'p = Xcodeproj::Project.open("ZeroMemory.xcodeproj"); p.targets.find { |t| t.name=="ZeroMemory" }.add_file_references([p.main_group.new_file("WindowProbe.m")]); p.save'
+          xcodebuild -quiet -project ZeroMemory.xcodeproj -scheme ZeroMemory \
+            -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/Sim" ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO \
+            DEVELOPMENT_TEAM="" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" "$RUNNER_TEMP/Sim/Build/Products/Release-iphonesimulator/ZeroMemory.app"
+          dir=$(xcrun simctl get_app_container "$device" org.zeromemory.north data)
+          mkdir -p "$GITHUB_WORKSPACE/shots"
+          ZERO_DIR="$GITHUB_WORKSPACE/shots"
+          SIMCTL_CHILD_ZERO_TEST_PROBE=1 xcrun simctl launch --terminate-running-process "$device" org.zeromemory.north
+          for n in 0 1 2 3; do
+            if test "$n" = 0; then sleep 22; else sleep 19; fi
+            xcrun simctl io "$device" screenshot "$ZERO_DIR/probe-$n.png"
+          done
+          sleep 20
+          cp "$dir/Documents/orientation.txt" "$ZERO_DIR/"
+          cat "$ZERO_DIR/orientation.txt"
+          awk 'NR==1 { a=$2 } NR==2 { b=$2 } NR==3 { c=$2 } NR==4 { d=$2 } $3<=$4 { exit 1 } END { exit !(NR==4 && a>=3 && b==3 && c==4 && d==3) }' "$ZERO_DIR/orientation.txt"
       - name: Collect rotation evidence
         if: always() && runner.arch == 'X64'
         run: |
           mkdir -p shots
-          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/rotation.xcresult" --output-path shots || true
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/rotation.xcresult" --output-path shots/xc || true
           xcrun simctl io booted screenshot shots/screen.png || true
       - uses: actions/upload-artifact@v6
         if: always() && runner.arch == 'X64'

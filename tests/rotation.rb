@@ -5,7 +5,7 @@ ui = p.new_target(:ui_test_bundle, 'Rotation', :ios, '16.0')
 ui.add_dependency(app)
 ui.add_file_references([p.main_group.new_file('Rotation.swift')])
 ui.build_configurations.each do |c|
-  c.build_settings.merge!({'TEST_TARGET_NAME'=>'ZeroMemory','GENERATE_INFOPLIST_FILE'=>'YES',
+  c.build_settings.merge!({'PRODUCT_NAME'=>'Rotation','TEST_TARGET_NAME'=>'ZeroMemory','GENERATE_INFOPLIST_FILE'=>'YES',
     'PRODUCT_BUNDLE_IDENTIFIER'=>'org.zeromemory.rotation','SWIFT_VERSION'=>'5.0',
     'TARGETED_DEVICE_FAMILY'=>'1,2'})
 end
