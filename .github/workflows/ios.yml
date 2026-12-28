@@ -86,7 +86,7 @@ jobs:
       - name: Rotate and tap on iPhone
         if: runner.arch == 'X64'
         id: simulator
-        timeout-minutes: 22
+        timeout-minutes: 25
         run: |
           set -euo pipefail
           device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for ds in json.load(sys.stdin)["devices"].values() for d in ds if d["name"].startswith("iPhone")))')
@@ -96,11 +96,15 @@ jobs:
           gem list -i xcodeproj || gem install --user-install xcodeproj --no-document
           ruby "$GITHUB_WORKSPACE/tests/rotation.rb"
           xcrun simctl bootstatus "$device" -b
+          xcrun simctl list devices booted
+          xcodebuild -project ZeroMemory.xcodeproj -scheme Orientation -showdestinations
           xcodebuild -quiet -project ZeroMemory.xcodeproj -scheme Orientation \
-            -configuration Release -sdk iphonesimulator -destination "platform=iOS Simulator,id=$device" \
+            -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$RUNNER_TEMP/Sim" DEVELOPMENT_TEAM="" \
-            ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO -parallel-testing-enabled NO \
-            -resultBundlePath "$RUNNER_TEMP/rotation.xcresult" test
+            ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO build-for-testing
+          file=$(find "$RUNNER_TEMP/Sim/Build/Products" -name '*.xctestrun' | head -1)
+          xcodebuild test-without-building -xctestrun "$file" -destination "id=$device" \
+            -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/rotation.xcresult"
       - name: Collect rotation evidence
         if: always() && runner.arch == 'X64'
         run: |
